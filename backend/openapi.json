@@ -1,0 +1,1622 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Emergency Ops Map API",
+    "description": "Incidents near watched US locations (5-mile radius by default). The **map** reads `/api/incidents` and listens on `/api/stream`. Official feeds (NWS, WFIGS, FEMA) are polled in the background; the **scout agent** adds news-based incidents through `POST /api/incidents`.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Health check",
+        "description": "Returns `{\"status\": \"ok\"}` when the API is up.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/locations": {
+      "get": {
+        "summary": "List watched locations",
+        "description": "All watched locations. The scout agent reads this to know where to search.",
+        "operationId": "list_locations_api_locations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Location"
+                  },
+                  "type": "array",
+                  "title": "Response List Locations Api Locations Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Watch a location",
+        "description": "Add a watched point from `{lat, lon}` (browser location) or `{zip}`. The API resolves city/state and saves it; the pollers and the scout agent cover every watched location. Unknown ZIP returns 404.",
+        "operationId": "create_location_api_locations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocationIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Location"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/incidents": {
+      "get": {
+        "summary": "Incidents near a point",
+        "description": "What the map draws. Pass `lat`+`lon` or `zip`. Returns non-cleared incidents within `radius_mi`, nearest first. `distance_mi` is 0 when the point is inside an incident's polygon.",
+        "operationId": "get_incidents_api_incidents_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                34.0522
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                -118.2437
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "zip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "90012"
+              ],
+              "title": "Zip"
+            }
+          },
+          {
+            "name": "radius_mi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 5,
+              "title": "Radius Mi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Upsert incidents (scout agent)",
+        "description": "The scout agent's write path. Send one Incident or a list; each replaces any stored incident with the same `id`. Set `status: cleared` to take one off the map.",
+        "operationId": "post_incidents_api_incidents_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Incident"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/Incident"
+                    }
+                  }
+                ],
+                "examples": [
+                  {
+                    "id": "nws:https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+                    "type": "storm_heat",
+                    "title": "Red Flag Warning issued December 12 by NWS Los Angeles",
+                    "status": "active",
+                    "point": [
+                      -118.24,
+                      34.06
+                    ],
+                    "radius_km": 8.05,
+                    "radius_approx": true,
+                    "summary": "Gusty Santa Ana winds and low humidity. Avoid outdoor burning.",
+                    "source_url": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+                    "updated_at": "2026-12-12T18:40:00Z"
+                  },
+                  [
+                    {
+                      "id": "nws:https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+                      "type": "storm_heat",
+                      "title": "Red Flag Warning issued December 12 by NWS Los Angeles",
+                      "status": "active",
+                      "point": [
+                        -118.24,
+                        34.06
+                      ],
+                      "radius_km": 8.05,
+                      "radius_approx": true,
+                      "summary": "Gusty Santa Ana winds and low humidity. Avoid outdoor burning.",
+                      "source_url": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+                      "updated_at": "2026-12-12T18:40:00Z"
+                    }
+                  ]
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "upserted": 1
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/poll": {
+      "post": {
+        "summary": "Poll official feeds now",
+        "description": "Without lat/lon: runs NWS, WFIGS and FEMA for every watched location (as the background loop does unless OPS_DISABLE_POLLERS=1). With lat/lon: polls just that area, the one being viewed, and also checks PowerOutage.us county outages via Tavily and road closures from TomTom and USDOT WZDx work-zone feeds (quota and credits, so only on demand). Returns how many incidents were written.",
+        "operationId": "poll_now_api_poll_post",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "radius_mi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 100,
+              "default": 5,
+              "title": "Radius Mi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "incidents": 3
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stream": {
+      "get": {
+        "summary": "Live incident updates (SSE)",
+        "description": "Server-sent events for the map. Sends `event: incident` with an IncidentOut as `data` for each incident in radius that is new or changed since the stream opened (checked every 5 s), and a `: ping` comment every 15 s. Open it with `new EventSource('/api/stream?lat=..&lon=..')`.",
+        "operationId": "stream_api_stream_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "radius_mi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "default": 5,
+              "title": "Radius Mi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "example": "event: incident\ndata: {\"id\": \"nws:...\", \"distance_mi\": 0.0}\n\n"
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/hotspots": {
+      "get": {
+        "summary": "Satellite fire detections (heat map)",
+        "description": "NASA FIRMS VIIRS (NOAA-20) fire detections from the last 24 hours within `radius_mi` of the point. `frp` is fire radiative power in MW: the map weights its heat layer by it. Cached for 15 minutes.",
+        "operationId": "get_hotspots_api_hotspots_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                38.844
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                -104.7657
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "radius_mi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number",
+              "maximum": 300,
+              "default": 60,
+              "title": "Radius Mi"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": [
+                  {
+                    "lat": 38.05,
+                    "lon": -104.99,
+                    "frp": 12.4,
+                    "confidence": "nominal",
+                    "time": "2026-12-12T08:41:00Z"
+                  }
+                ]
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/check": {
+      "get": {
+        "summary": "Check live feeds",
+        "description": "Calls each feed once for this point and reports whether it answered, how many features it returned and one sample title. Use it to debug an empty map.",
+        "operationId": "sources_check_api_sources_check_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                34.0522
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                -118.2437
+              ],
+              "title": "Lon"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SourceCheck"
+                  },
+                  "title": "Response Sources Check Api Sources Check Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "summary": "Ask about incidents near you",
+        "description": "The map's chat box. Claude answers from the incidents within max(radius_mi, 60) miles and national hotlines only, and returns page `actions` (widen `radius_mi`, filter `types`, select an incident by `select_id`; null means leave as is) plus 3 follow-up `suggestions`. Send the last few turns as `history`. 503 if ANTHROPIC_API_KEY is not set, 502 if the Claude API fails.",
+        "operationId": "post_chat_api_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn",
+                "examples": [
+                  {
+                    "question": "Is there anywhere safe to stay near me?",
+                    "lat": 38.844,
+                    "lon": -104.7657,
+                    "radius_mi": 5,
+                    "history": []
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatOut"
+                },
+                "example": {
+                  "answer": "Go to the open shelter at Example Elementary, 3.1 miles away. Call 211 for other options.",
+                  "actions": {
+                    "types": [
+                      "help"
+                    ],
+                    "select_id": "fema:367839"
+                  },
+                  "suggestions": [
+                    "Does the shelter take pets?",
+                    "Is the fire moving my way?",
+                    "Do I need to evacuate?"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Claude API error"
+          },
+          "503": {
+            "description": "ANTHROPIC_API_KEY not set"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/outlook": {
+      "get": {
+        "summary": "Severe-storm outlook (SPC)",
+        "description": "Storm Prediction Center categorical convective outlook for day 1-3 as GeoJSON, for the map's storm overlay. Each feature has `label` (TSTM, MRGL, SLGT, ENH, MDT, HIGH), `label2` (plain description), `stroke`/`fill` colours from SPC, and `valid`/`expire` times. Cached 30 min; 502 if SPC is unreachable.",
+        "operationId": "outlook_api_outlook_get",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 3,
+              "minimum": 1,
+              "default": 1,
+              "title": "Day"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {},
+                "example": {
+                  "type": "FeatureCollection",
+                  "features": [
+                    {
+                      "type": "Feature",
+                      "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [
+                          [
+                            [
+                              -97.1,
+                              35.2
+                            ],
+                            [
+                              -95.0,
+                              35.2
+                            ],
+                            [
+                              -95.0,
+                              37.0
+                            ],
+                            [
+                              -97.1,
+                              35.2
+                            ]
+                          ]
+                        ]
+                      },
+                      "properties": {
+                        "label": "SLGT",
+                        "label2": "Slight Risk",
+                        "stroke": "#DDAA00",
+                        "fill": "#FFE066",
+                        "valid": "2026-12-12T16:30:00+00:00",
+                        "expire": "2026-12-13T12:00:00+00:00"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "SPC feed unreachable"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/news": {
+      "get": {
+        "summary": "Latest local news (Tavily)",
+        "description": "Up to 6 news stories from the last day (last week if the day is quiet) for the place at lat/lon, found with Tavily search. `type` picks the hazard (`all` for a general sweep). The map's news tab shows these and the chat grounds its answers on them. Cached 15 min per place and type; 502 if Tavily fails.",
+        "operationId": "get_news_api_news_get",
+        "parameters": [
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                38.844
+              ],
+              "title": "Lat"
+            }
+          },
+          {
+            "name": "lon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "examples": [
+                -104.7657
+              ],
+              "title": "Lon"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "storm_heat",
+                "fire_smoke",
+                "outage",
+                "road_closure",
+                "help",
+                "all"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewsOut"
+                },
+                "example": {
+                  "place": "Colorado Springs, CO",
+                  "items": [
+                    {
+                      "title": "Crash closes lanes on US 24 at Powers Blvd",
+                      "url": "https://example.com/story",
+                      "snippet": "Eastbound lanes are closed while crews clear the scene...",
+                      "published": "Sat, 12 Dec 2026 17:05:00 GMT"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Tavily search failed"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Actions": {
+        "properties": {
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/View"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "radius_mi": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Mi"
+          },
+          "types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "storm_heat",
+                    "fire_smoke",
+                    "outage",
+                    "road_closure",
+                    "help"
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Types"
+          },
+          "select_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Select Id"
+          }
+        },
+        "type": "object",
+        "title": "Actions"
+      },
+      "Center": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "Center"
+      },
+      "ChatIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "radius_mi": {
+            "type": "number",
+            "title": "Radius Mi",
+            "default": 5
+          },
+          "incident_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Incident Id"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array",
+            "title": "History",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "question",
+          "lat",
+          "lon"
+        ],
+        "title": "ChatIn"
+      },
+      "ChatOut": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "actions": {
+            "$ref": "#/components/schemas/Actions",
+            "default": {}
+          },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Suggestions"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/Place"
+            },
+            "type": "array",
+            "title": "Places",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "suggestions"
+        ],
+        "title": "ChatOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Incident": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable id: 'nws:<url>', 'wfigs:<id>', 'fema:<id>' or 'news:<sha1 of url>'. Upsert key."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "storm_heat",
+              "fire_smoke",
+              "outage",
+              "road_closure",
+              "help"
+            ],
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "contained",
+              "cleared"
+            ],
+            "title": "Status",
+            "default": "active"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry",
+            "description": "GeoJSON geometry (Polygon/MultiPolygon) if the source has one."
+          },
+          "point": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point",
+            "description": "[lon, lat] used when there is no polygon."
+          },
+          "radius_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Km",
+            "description": "Impact radius around `point`."
+          },
+          "radius_approx": {
+            "type": "boolean",
+            "title": "Radius Approx",
+            "description": "True when the radius is a type default, not from the source.",
+            "default": false
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "Page the resident can open. No source, no incident."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "source_url",
+          "updated_at"
+        ],
+        "title": "Incident",
+        "examples": [
+          {
+            "id": "nws:https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+            "point": [
+              -118.24,
+              34.06
+            ],
+            "radius_approx": true,
+            "radius_km": 8.05,
+            "source_url": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+            "status": "active",
+            "summary": "Gusty Santa Ana winds and low humidity. Avoid outdoor burning.",
+            "title": "Red Flag Warning issued December 12 by NWS Los Angeles",
+            "type": "storm_heat",
+            "updated_at": "2026-12-12T18:40:00Z"
+          }
+        ]
+      },
+      "IncidentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable id: 'nws:<url>', 'wfigs:<id>', 'fema:<id>' or 'news:<sha1 of url>'. Upsert key."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "storm_heat",
+              "fire_smoke",
+              "outage",
+              "road_closure",
+              "help"
+            ],
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "contained",
+              "cleared"
+            ],
+            "title": "Status",
+            "default": "active"
+          },
+          "geometry": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry",
+            "description": "GeoJSON geometry (Polygon/MultiPolygon) if the source has one."
+          },
+          "point": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point",
+            "description": "[lon, lat] used when there is no polygon."
+          },
+          "radius_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Radius Km",
+            "description": "Impact radius around `point`."
+          },
+          "radius_approx": {
+            "type": "boolean",
+            "title": "Radius Approx",
+            "description": "True when the radius is a type default, not from the source.",
+            "default": false
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "default": ""
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url",
+            "description": "Page the resident can open. No source, no incident."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "distance_mi": {
+            "type": "number",
+            "title": "Distance Mi",
+            "description": "Miles from the query center; 0 when the center is inside the polygon."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "title",
+          "source_url",
+          "updated_at",
+          "distance_mi"
+        ],
+        "title": "IncidentOut",
+        "examples": [
+          {
+            "id": "nws:https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+            "point": [
+              -118.24,
+              34.06
+            ],
+            "radius_approx": true,
+            "radius_km": 8.05,
+            "source_url": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.abc",
+            "status": "active",
+            "summary": "Gusty Santa Ana winds and low humidity. Avoid outdoor burning.",
+            "title": "Red Flag Warning issued December 12 by NWS Los Angeles",
+            "type": "storm_heat",
+            "updated_at": "2026-12-12T18:40:00Z"
+          }
+        ]
+      },
+      "IncidentsResponse": {
+        "properties": {
+          "center": {
+            "$ref": "#/components/schemas/Center"
+          },
+          "radius_mi": {
+            "type": "number",
+            "title": "Radius Mi"
+          },
+          "incidents": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentOut"
+            },
+            "type": "array",
+            "title": "Incidents"
+          }
+        },
+        "type": "object",
+        "required": [
+          "center",
+          "radius_mi",
+          "incidents"
+        ],
+        "title": "IncidentsResponse"
+      },
+      "Location": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "zip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "City"
+          },
+          "county": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "County"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State"
+          },
+          "radius_mi": {
+            "type": "number",
+            "title": "Radius Mi",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "Location",
+        "examples": [
+          {
+            "city": "Los Angeles",
+            "id": "a1b2c3d4",
+            "lat": 34.0614,
+            "lon": -118.2385,
+            "radius_mi": 5.0,
+            "state": "CA",
+            "zip": "90012"
+          }
+        ]
+      },
+      "LocationIn": {
+        "properties": {
+          "lat": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lat"
+          },
+          "lon": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lon"
+          },
+          "zip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zip"
+          },
+          "radius_mi": {
+            "type": "number",
+            "title": "Radius Mi",
+            "default": 5
+          }
+        },
+        "type": "object",
+        "title": "LocationIn",
+        "description": "Either {lat, lon} or {zip}, not both.",
+        "examples": [
+          {
+            "zip": "90012"
+          },
+          {
+            "lat": 34.06,
+            "lon": -118.24
+          }
+        ]
+      },
+      "NewsItem": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "snippet": {
+            "type": "string",
+            "title": "Snippet"
+          },
+          "published": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "url",
+          "snippet"
+        ],
+        "title": "NewsItem"
+      },
+      "NewsOut": {
+        "properties": {
+          "place": {
+            "type": "string",
+            "title": "Place"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/NewsItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "place",
+          "items"
+        ],
+        "title": "NewsOut"
+      },
+      "Place": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "storm_heat",
+              "fire_smoke",
+              "outage",
+              "road_closure",
+              "help"
+            ],
+            "title": "Type"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "default": ""
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "lat",
+          "lon",
+          "source_url"
+        ],
+        "title": "Place",
+        "description": "Something the chat found on the web and wants pinned on the map."
+      },
+      "SourceCheck": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "nws",
+              "wfigs",
+              "fema",
+              "zippopotam"
+            ],
+            "title": "Source"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sample"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "ok",
+          "count"
+        ],
+        "title": "SourceCheck"
+      },
+      "Turn": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "title": "Turn"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "View": {
+        "properties": {
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "radius_mi": {
+            "type": "number",
+            "title": "Radius Mi",
+            "default": 10
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          }
+        },
+        "type": "object",
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "title": "View"
+      }
+    }
+  }
+}

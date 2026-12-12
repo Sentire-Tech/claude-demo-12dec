@@ -1,0 +1,292 @@
+{
+ "@context": [
+  "https://geojson.org/geojson-ld/geojson-context.jsonld",
+  {
+   "@version": "1.1",
+   "wx": "https://api.weather.gov/ontology#",
+   "@vocab": "https://api.weather.gov/ontology#"
+  }
+ ],
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.001.1",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.001.1",
+    "areaDesc": "San Luis Obispo County Beaches; Santa Barbara County Central Coast Beaches",
+    "geocode": {
+     "SAME": [
+      "006079",
+      "006083"
+     ],
+     "UGC": [
+      "CAZ340",
+      "CAZ346"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/CAZ340",
+     "https://api.weather.gov/zones/forecast/CAZ346"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.dc49265307ec6b53ab81b79fe6be842a7d1403a9.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.dc49265307ec6b53ab81b79fe6be842a7d1403a9.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-12-12T02:47:00-08:00"
+     }
+    ],
+    "sent": "2026-12-12T10:03:00-08:00",
+    "effective": "2026-12-12T10:03:00-08:00",
+    "onset": "2026-12-12T10:03:00-08:00",
+    "expires": "2026-12-12T21:00:00-08:00",
+    "ends": "2026-12-12T21:00:00-08:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "High Surf Advisory",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Los Angeles/Oxnard CA",
+    "headline": "High Surf Advisory issued December 12 at 10:03AM PST until December 12 at 9:00PM PST by NWS Los Angeles/Oxnard CA",
+    "description": "* WHAT...Large breaking waves of 8 to 12 feet with dangerous rip\ncurrents.\n\n* WHERE...San Luis Obispo County Beaches and Santa Barbara\nCounty Central Coast Beaches.\n\n* WHEN...Until 9 PM PST this evening.\n\n* IMPACTS...There is an increased risk for ocean drowning. Rip\ncurrents can pull swimmers and surfers out to sea. Large\nbreaking waves can cause injury, wash people off beaches and\nrocks, and capsize small boats near shore.",
+    "instruction": "Take the necessary actions to protect flood-prone property. Do\nNOT drive around barricades or through water of unknown depth.\n\nRemain out of the water due to dangerous surf conditions, or stay\nnear occupied lifeguard towers. Rock jetties can be deadly in\nsuch conditions, stay off the rocks.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "CFWLOX"
+     ],
+     "WMOidentifier": [
+      "WHUS46 KLOX 121803"
+     ],
+     "NWSheadline": [
+      "HIGH SURF ADVISORY REMAINS IN EFFECT UNTIL 9 PM PST THIS EVENING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.CON.KLOX.SU.Y.0029.000000T0000Z-261213T0500Z/"
+     ],
+     "eventEndingTime": [
+      "2026-12-12T21:00:00-08:00"
+     ],
+     "expiredReferences": [
+      "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5a461218f684a85084819d21e3690fd401c35bd9.001.1,2026-12-11T12:03:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5215ab1aa20d902807735ddec7ca79f8e1da11a9.001.1,2026-12-10T18:21:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fc6facdb786636769cd2510f43941ce3c088434c.001.1,2026-12-11T08:01:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fa0846e1f9ea2abc8bb83adfa7fef97fdc934f1d.001.1,2026-12-11T01:56:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5dcaa0d3791e57dc583edb0ac924576cb7c1feb0.001.1,2026-12-10T12:24:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ab7195816042b7f474d515ad865fb4459df16b40.001.1,2026-12-10T03:20:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9ab368da0bd128e8f1701495907d654feb158d80.001.1,2026-12-09T18:32:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.46429ad683ede970ca09dc5b36decf145805e735.002.1,2026-12-09T12:45:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f6a82be26042cf07548c404c5f561f1ca0c4a812.001.1,2026-12-09T01:45:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.58c0b8f27014ecefa4fd4e7138f7c4f9dd875a15.001.1,2026-12-07T12:21:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.76fd9d546cc2ca12bd6911081c51d96e74c0f5ed.001.1,2026-12-09T07:55:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b824a450b939e5da9c795a42cd8be37055f0fc01.001.2,2026-12-08T19:00:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e1ca3e9da986887c83c61e7778f27a0f21afcc27.001.1,2026-12-08T18:48:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2aea4971eb290beb13d5edc69dd6a8622e0b0e0a.001.1,2026-12-07T07:11:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.624d8b6b0ca427efd95eebdbee738697b8570045.001.1,2026-12-06T19:12:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.67a9037ac9ed33f6b44ce0458a66944efdeecc6b.001.1,2026-12-06T13:54:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2a71cffb5fc0cfe7e3f6fb8c99d0099611149df8.002.1,2026-12-05T21:29:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1bcb24af81113e922c034b75ae9e004437bfabc1.001.1,2026-12-05T20:34:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5e41ee86e93b7fd9b6897217da4026d2d1f56841.001.1,2026-12-05T13:35:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a3ea0d6813a120095785ef8f63cde8c7243438fe.001.2,2026-12-04T08:34:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5c46ec0b58b2cace2cd3cbc93c858c7432da453a.001.2,2026-12-04T18:36:00-08:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b6515d02f53ff47e3bccef5ce540b56672b965fb.001.2,2026-12-03T10:29:00-08:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "SUY"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.002.1",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.002.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.30ffbea9fde801a7d78699ad3e59e4cf042234e2.002.1",
+    "areaDesc": "Ventura County Beaches",
+    "geocode": {
+     "SAME": [
+      "006111"
+     ],
+     "UGC": [
+      "CAZ354"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/CAZ354"
+    ],
+    "references": [],
+    "sent": "2026-12-12T10:03:00-08:00",
+    "effective": "2026-12-12T10:03:00-08:00",
+    "onset": "2026-12-12T10:03:00-08:00",
+    "expires": "2026-12-12T21:00:00-08:00",
+    "ends": "2026-12-13T09:00:00-08:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Beach Hazards Statement",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Los Angeles/Oxnard CA",
+    "headline": "Beach Hazards Statement issued December 12 at 10:03AM PST until December 13 at 9:00AM PST by NWS Los Angeles/Oxnard CA",
+    "description": "* WHAT...Dangerous rip currents and breaking waves due to elevated\nsurf of 5 to 6 feet, highest on west-facing beaches.\n\n* WHERE...Ventura County Beaches.\n\n* WHEN...Through Sunday morning.\n\n* IMPACTS...There is an increased risk of ocean drowning. Rip\ncurrents can pull swimmers and surfers out to sea. Waves can\nwash people off beaches and rocks, and capsize small boats\nnearshore.",
+    "instruction": "Remain out of the water due to hazardous swimming conditions, or\nstay near occupied lifeguard towers. Rock jetties can be deadly\nin such conditions, stay off the rocks.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "CFWLOX"
+     ],
+     "WMOidentifier": [
+      "WHUS46 KLOX 121803"
+     ],
+     "NWSheadline": [
+      "BEACH HAZARDS STATEMENT IN EFFECT THROUGH SUNDAY MORNING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "VTEC": [
+      "/O.NEW.KLOX.BH.S.0031.261212T1803Z-261213T1700Z/"
+     ],
+     "eventEndingTime": [
+      "2026-12-13T09:00:00-08:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "BHS"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.13eb2fe1b2fab8a29bffa58c6a00da5a9bf5b750.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -81.23,
+       28.7
+      ],
+      [
+       -81.17,
+       28.79
+      ],
+      [
+       -81,
+       28.73
+      ],
+      [
+       -80.9,
+       28.54
+      ],
+      [
+       -81.23,
+       28.7
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.13eb2fe1b2fab8a29bffa58c6a00da5a9bf5b750.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.13eb2fe1b2fab8a29bffa58c6a00da5a9bf5b750.001.1",
+    "areaDesc": "Seminole, FL",
+    "geocode": {
+     "SAME": [
+      "012117"
+     ],
+     "UGC": [
+      "FLC117"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/FLC117"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.411b094045cf01e7ef30f7a36f0cdbe9fbc92f09.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.411b094045cf01e7ef30f7a36f0cdbe9fbc92f09.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-12-11T21:10:00-05:00"
+     }
+    ],
+    "sent": "2026-12-12T10:04:00-05:00",
+    "effective": "2026-12-12T10:04:00-05:00",
+    "onset": "2026-12-12T10:04:00-05:00",
+    "expires": "2026-12-12T23:00:00-05:00",
+    "ends": null,
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Observed",
+    "urgency": "Immediate",
+    "event": "Flood Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Melbourne FL",
+    "headline": "Flood Warning issued December 12 at 10:04AM EST by NWS Melbourne FL",
+    "description": "...The Flood Warning continues for the following rivers in Florida...\n\nSt Johns River Near Above Lake Harney affecting Seminole County.\n\n.Heavy rainfall near and upstream of Lake Harney near Geneva caused\nwater levels on the St Johns River to crest above the previous record\nflood stage. The river is forecast to continue a very slowly decline\nbefore remaining nearly steady into next week. However, additional\nrainfall may affect levels further into the week.\n\nFor the St. Johns River...including Above Lake Harney...Major\nflooding is forecast.\n\n* WHAT...Major flooding is occurring and major flooding is forecast.\n\n* WHERE...St Johns River near Above Lake Harney.\n\n* WHEN...Until further notice.\n\n* IMPACTS...At 10.8 feet, Water covers State Road 46 and it may\nbecome impassable near Jungle Road and Prevatt Road. Standing water\non secondary roads near the river deepens to more than three feet\nin some areas. Flooding becomes more significant to structures and\nmarinas from above Lake Harney to the Lake Jesup area.\n\n* ADDITIONAL DETAILS...\n- At 9:30 AM EST Saturday the stage was 11.6 feet.\n- Bankfull stage is 6.0 feet.\n- Recent Activity...The maximum river stage in the 24 hours ending\nat 9:30 AM EST Saturday was 11.7 feet.\n- Forecast...The river is expected to remain steady above flood\nstage at 11.5 to 11.6 feet.\n- Flood stage is 8.0 feet.\n- http://www.weather.gov/safety/flood",
+    "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nCaution is urged when walking near riverbanks.\n\nAdditional information is available at www.weather.gov.\n\nThe next statement will be issued this evening at 1100 PM EST.",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "FLSMLB"
+     ],
+     "WMOidentifier": [
+      "WGUS82 KMLB 121504"
+     ],
+     "NWSheadline": [
+      "FLOOD WARNING REMAINS IN EFFECT UNTIL FURTHER NOTICE"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.CON.KMLB.FL.W.0007.000000T0000Z-000000T0000Z/"
+     ],
+     "expiredReferences": [
+      "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.094db2d944c07193132dc9921f2c7b18a7d4bf46.001.1,2026-12-11T10:48:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.610a758d40aac30612584b8446cf11762bd54f4b.001.1,2026-12-10T20:04:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ffee05583db7c180f3d73bcf2bcadd5d644c9739.001.1,2026-12-10T10:50:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.44f1b24198c2aac139d20cee78bee3ab33fe38cd.001.1,2026-12-09T19:49:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.affc224cfd5b5e062f0954a9552858145354438a.001.1,2026-12-09T09:18:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bc5e3127640d867c57b95f8bc0885122d4c5b5e5.001.1,2026-12-08T20:18:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a30c0874b94f78105758a381e942117b6b20c2bf.001.1,2026-12-08T11:11:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a70d0314f25dcb7a0ac4a2b57e01610a57343d56.001.1,2026-12-07T20:23:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.3c77e5a034c8a9228fefc1f41067cee6333fa0c6.001.1,2026-12-07T20:17:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f0ffbee2c61e2186b22953afc564ba2a0109d493.001.1,2026-12-07T11:17:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.773a0f92f9a9a399858a6fd823c1960290f3c739.001.1,2026-12-06T21:13:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b1e567b48df2dee8dff1ef28f6a3982f8fe8b4cd.001.1,2026-12-06T10:37:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.0a669d655991db7b8b77634bb3f2eb798b96a30a.001.1,2026-12-05T20:05:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9adb51f0f175a7007d78a6eca4850fb8a9d4e2a8.001.1,2026-12-05T10:41:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f793494ed18edc5777bbb7a4aae0fcc6191c74ef.001.1,2026-12-04T20:36:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.39fd6f592c0c8e4463cdf6dca177c615b97c0e6b.001.1,2026-12-04T09:41:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d2bd635502513268c32fcbbc109f8e806a1b5011.001.1,2026-12-03T20:07:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c13d492c8686ddcc5429802abaab5bf54b925ad3.001.1,2026-12-03T09:05:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.78de3dad93a4f748164be405342c5f264dee164b.001.1,2026-12-02T20:32:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9c3e6c64257b44a6c45f3cf81d6001aaa607087d.001.1,2026-12-02T08:38:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c56237e34864ce14f7c9ead77fa0bd7e497971c1.001.1,2026-12-01T20:04:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9249c3cef9bcfe2677aa350d7804ea74c011cc11.001.1,2026-12-01T09:46:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e9936bd4216bcbf826be667f94fe62f9f0814b25.001.1,2026-11-30T19:51:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d3942ff437b6edab0fb9f47418b1d2ee66aa3ce9.001.1,2026-11-30T08:57:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.22dd3b15b9232562344290495d1cbd87e8e3595c.001.1,2026-11-29T19:42:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1da88d68f23e6f93c7fc4f8e2def07b1abd005e0.001.1,2026-11-29T08:13:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bda85597581e4759d598b47966608df01c4dba35.001.1,2026-11-28T20:33:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.8810bb13f253f1404ff052a5d09eaebb77e1a754.001.1,2026-11-28T08:20:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2a5f9e97fe38a8c3c71d27ca91a65b78957bd26d.001.1,2026-11-27T20:40:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a6af74ba5c327fd1160e38c240e3ec4dd4724b71.001.1,2026-11-27T08:50:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.8f3f3332cba65145b6e3ee53d9f26493d8647e5d.001.1,2026-11-26T20:43:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.93299397ef621c4e79363076d7d3b8d895f4d203.001.1,2026-11-26T08:50:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ec77fdc4be384b0a92e12745d3af2ac24b6bcac7.001.1,2026-11-25T20:26:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.09472870d88ffa8a6c010cfcd8b64d3788cf5e4b.001.1,2026-11-25T14:24:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c33eda4ce728cfa8fa118c77e8c63b78b17f7187.001.1,2026-11-25T09:43:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e1b2dd5f981cb612df0010989801f125322d92da.001.1,2026-11-24T20:25:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ed067657b6ccbe8b540bec587dcbd3f1e463b3e9.001.1,2026-11-24T09:23:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.969da6a1315c09b70c3331941fcdf51f3ef4dd7a.001.1,2026-11-24T16:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.adbc3f9fd93c11f2e40f58b58207de711b774ffe.001.1,2026-11-24T11:50:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5ea7bc736918d8c2a07c293ca36f046ace37f5f2.001.1,2026-11-23T20:49:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.dbfdf29aa3270b0af00e6e09b1b766976762a3cd.001.1,2026-11-23T09:55:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1d559519245fc16a1ad74be3ae7476a08a2d198d.001.1,2026-11-23T10:29:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c05cc9d935e557d2a3f7126dc2609e51faadfc54.001.1,2026-11-22T21:26:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.f8d86e6f467c0f0b1c9969cfcfe830e5c4b4d4b9.001.1,2026-11-22T14:47:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.304e4b71ba25d3a4b54e90c9b51276843ee63e08.001.1,2026-11-22T09:01:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.76171c67859d9be31af3fb79c06be60474be30b3.001.1,2026-11-21T20:27:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.966a0f1d40ce48a62fc85e5044efd4e01181d431.001.1,2026-11-21T08:05:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5a6ae1079ff562eb5ce0e63b076d688829ebaea1.001.1,2026-11-21T13:52:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.76f161601995ce5eb496bc1690dc8a95b16d3ed8.001.1,2026-11-20T21:03:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.33e045d0e2e16e95bd25684a87168c62e3eddf44.001.1,2026-11-20T14:30:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.50f6666a92242050cb8e5309fa61a539d7843a40.001.1,2026-11-20T09:04:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1d4998a15abf4fc015ed34a4d2f11ee844dea46f.001.1,2026-11-19T20:37:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.8b064c52dec1cbdfd3d55619ddee0b63e11adfbd.001.1,2026-11-19T14:04:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e0c8e8b1be44a34d4218f65da8e8a96842da1b24.001.1,2026-11-19T08:48:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.27ba1010a8c521f91cd623bcdd04cbcd6fdfa26d.001.1,2026-11-19T01:39:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.a4da4e85906e971547d63ea7ccb5051f66a1ee13.001.1,2026-11-18T20:10:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.bada2993678767c1b563fd8256963c13988480c5.001.1,2026-11-18T15:26:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.7dd305ad0a3a6256009b7f85c465cfae3e22bbde.001.1,2026-11-18T09:04:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.88c1e47715b9f22ccace47053e5af4d28020faa2.001.1,2026-11-17T20:15:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.e2e31c24b8041ae6d756ab51ac1361073e194021.001.1,2026-11-17T09:23:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.d70614b02234695c99b688b435cd627247480aa3.001.1,2026-11-16T20:22:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1ca005f84bb2b4a825c2afb3274f005a72bbfc98.001.1,2026-11-16T09:49:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.fbece4660c2b24276cbd045a4895026df6811c79.001.1,2026-11-15T09:24:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.83dde4343bb560060068626b6af8ea019cbdd52a.001.1,2026-11-15T19:39:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.14836443068437129e4b39e457685a5ecd1237e4.001.1,2026-11-14T09:44:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5d79f5282eb06b9d68b98cc24d9448871b81d67c.001.1,2026-11-14T19:51:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.de4c98d21a52bd9d35294ade30d67e649afe43a1.001.1,2026-11-13T20:35:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.6232d8c56e642bb864ad890573cd4f4d65c1a9f9.001.1,2026-11-13T10:26:00-05:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.baf82163ebc7a13c2c2973bb2b498e5f5e98330d.001.1,2026-11-12T20:39:00-05:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "FLS"
+     ],
+     "NationalWeatherService": [
+      "FLW"
+     ]
+    }
+   }
+  }
+ ],
+ "title": "Current watches, warnings, and advisories for California",
+ "updated": "2026-12-12T18:30:08+00:00"
+}

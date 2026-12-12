@@ -1,0 +1,1054 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ops Map</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --surface: #ffffff; --ink: #1c1d1f; --muted: #5d6066; --line: #dcdad3;
+    --land: #ecebe5; --county: #d9d7cf; --state: #b9b6ac; --accent: #1f4fd1;
+    --storm_heat: #2f6bd8; --fire_smoke: #c8341f; --outage: #b86a00; --road_closure: #a3278f; --help: #13805b;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color-scheme: light;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121315; --surface: #1b1c1f; --ink: #ecebe7; --muted: #a2a49f; --line: #2e3034;
+      --land: #202225; --county: #2a2c30; --state: #4a4d52; --accent: #7aa2ff;
+      --storm_heat: #6c9cff; --fire_smoke: #ff6a50; --outage: #f0a63a; --road_closure: #e070cc; --help: #3fc48f;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--surface); }
+  h1 { font-size: 17px; margin: 0; letter-spacing: -0.01em; }
+  h1 span { color: var(--muted); font-weight: 500; }
+  form { display: flex; gap: 8px; align-items: center; }
+  input, select, button { font: inherit; font-size: 14px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 0 10px; }
+  button, .btn { cursor: pointer; transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease; }
+  button:active, .btn:active { transform: scale(0.97); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  /* One search pill: ZIP + locate, instead of three separate controls */
+  #find { height: 38px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); padding: 0 4px 0 14px; gap: 2px; }
+  #find:focus-within { border-color: var(--accent); }
+  #find input { border: 0; background: none; width: 150px; padding: 0; height: 36px; outline: none; }
+  #find button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: none; color: var(--muted); }
+  #find button.go { background: var(--accent); color: #fff; }
+  #status { margin-left: auto; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+  #status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  #status.live .dot { background: var(--help); }
+  main { display: grid; grid-template-columns: 1fr 380px; min-height: 0; }
+  #map { position: relative; min-height: 0; background: #0d1014; overflow: hidden; }
+  #svg { width: 100%; height: 100%; display: block; cursor: grab; }
+  .btn svg { flex: none; }
+  .ring-halo { fill: none; stroke: #fff; stroke-opacity: 0.7; stroke-width: 5; }
+  .ring { fill: #4f8cff; fill-opacity: 0.08; stroke: #4f8cff; stroke-width: 2.5; }
+  .hazards { filter: drop-shadow(0 0 1.5px rgba(255, 255, 255, 0.9)); }
+  .hazard { stroke-width: 2; fill-opacity: 0.3; cursor: pointer; }
+  .hazard.approx { stroke-dasharray: 6 4; }
+  .hazard.line { fill: none; stroke-width: 5; stroke-linecap: round; }
+  .hazard.line.selected { stroke-width: 8; }
+  .hazard.selected { stroke-width: 4; fill-opacity: 0.45; }
+  #tools { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  #tools button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--ink); display: grid; place-items: center; }
+  #tools button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #tools button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  #tools button.txt { width: auto; padding: 0 10px; font-size: 12.5px; font-weight: 600; color: var(--fire_smoke); }
+  #tool-hint { font-size: 12px; color: var(--muted); padding: 0 8px; max-width: 260px; }
+  #tool-hint:empty { display: none; }
+  #map.drawing #svg { cursor: crosshair; }
+  #map.erasing #svg { cursor: pointer; }
+  .area { fill: var(--accent); fill-opacity: 0.12; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 7 5; pointer-events: none; }
+  #map.erasing .area { pointer-events: all; }
+  @media (hover: hover) and (pointer: fine) { #map.erasing .area:hover { fill: var(--fire_smoke); fill-opacity: 0.3; } }
+  .draft { fill: var(--accent); fill-opacity: 0.08; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 4; pointer-events: none; }
+  .vertex { fill: #fff; stroke: var(--accent); stroke-width: 2; pointer-events: none; }
+  .radar { opacity: 0.7; pointer-events: none; }
+  .outlook { pointer-events: none; }
+  .outlook path { fill-opacity: 0.22; stroke-width: 1.5; }
+  .heat-key.outlook-key { background: linear-gradient(90deg, #c1e9c1, #66a366, #ffe066, #ffa366, #e67f7f, #ff66ff); }
+  .heat-key.radar-key { background: linear-gradient(90deg, #04e9e7, #01c501, #fdf802, #fd9500, #fd0000); }
+  /* Popover anchored to what you tapped: grows from its anchor (origin-aware), fast ease-out */
+  .pop { position: absolute; width: 290px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 13px; z-index: 5;
+    transform-origin: var(--origin, 50% 100%); transition: opacity 150ms var(--ease-out), transform 150ms var(--ease-out);
+    @starting-style { opacity: 0; transform: scale(0.96); } }
+  @media (prefers-reduced-motion: reduce) { .pop { transition: opacity 120ms ease; @starting-style { transform: none; } } }
+  .pop h3 { margin: 4px 0 2px; font-size: 15px; line-height: 1.3; padding-right: 20px; }
+  .pop .meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .pop p { margin: 0 0 8px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .pop .x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 16px; }
+  .pop .acts { margin-bottom: 8px; }
+  .pop .qs { display: flex; flex-wrap: wrap; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .pop .qs span { width: 100%; font-size: 11.5px; color: var(--muted); }
+  .pop .qs button { height: 28px; font-size: 12px; padding: 0 10px; border-radius: 99px; background: var(--bg); }
+  .pin { cursor: pointer; }
+  .pin circle { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
+  .pin.chat .ring { fill: none; stroke: #fff; stroke-width: 2; stroke-dasharray: 4 3; filter: none; }
+  .glyph { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .glyph.fill { fill: #fff; stroke: none; }
+  .heat { pointer-events: none; mix-blend-mode: screen; }
+  .heat path { fill-opacity: 0.45; }
+  .heat .spot { fill: #fff3b0; stroke: #b8320c; stroke-width: 0.8; }
+  .ico { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; flex: none; }
+  .ico svg { width: 12px; height: 12px; }
+  .heat-key { width: 18px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, #ffffb2, #fd8d3c, #bd0026); flex: none; }
+  .you { fill: #4f8cff; stroke: #fff; stroke-width: 2.5; }
+  .mapcard { position: absolute; left: 16px; top: 16px; width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; box-shadow: 0 2px 10px rgba(0,0,0,.25); font-size: 13px; }
+  .mapcard .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .mapcard output { font-size: 18px; font-weight: 700; color: var(--accent); }
+  .mapcard input[type=range] { width: 100%; height: 28px; padding: 0; border: 0; background: none; accent-color: var(--accent); }
+  .mapcard .ticks { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .mapbtn { position: absolute; right: 16px; bottom: 40px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; padding: 0; background: var(--surface); color: var(--accent); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  .mapchip { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); height: 38px; padding: 0 16px; border-radius: 99px; background: var(--surface); color: var(--ink); font-weight: 600; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  .you-pulse { fill: #4f8cff; fill-opacity: 0.35; animation: pulse 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes pulse { from { transform: scale(1); opacity: 1; } to { transform: scale(3); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .you-pulse { animation: none; } }
+  .you-label { font: 600 12px system-ui, sans-serif; fill: #fff; paint-order: stroke; stroke: #000; stroke-width: 3px; stroke-opacity: .6; }
+  #place .src { font-size: 12px; color: var(--accent); font-weight: 600; margin-bottom: 2px; }
+  #attrib { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 0 3px #000; }
+  /* Legend doubles as layer switches: tap a hazard to hide or show it */
+  #legend { position: absolute; left: 16px; bottom: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 6px; font-size: 12px; display: grid; gap: 2px; box-shadow: 0 2px 10px rgba(0,0,0,.25); }
+  #legend button { height: 26px; border: 0; background: none; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 6px; font-size: 12px; text-align: left; }
+  #legend button[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
+  #legend button[aria-pressed="false"] .ico, #legend button[aria-pressed="false"] .heat-key { opacity: 0.3; }
+  #legend i, .chip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .chip i { margin-right: 6px; vertical-align: -1px; }
+  #legend .note { color: var(--muted); border-top: 1px solid var(--line); padding: 4px 8px 0; margin-top: 2px; font-size: 11px; }
+  aside { border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; min-height: 0; }
+  #place { padding: 16px; border-bottom: 1px solid var(--line); }
+  #place .where { font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+  #place .count { margin-top: 4px; color: var(--muted); font-size: 14px; }
+  #list { list-style: none; margin: 0; padding: 0; }
+  .card { padding: 14px 16px; border-bottom: 1px solid var(--line); cursor: pointer; border-left: 4px solid transparent; }
+  .card.selected { background: var(--bg); }
+  .card .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .chip { font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+  .dist { font-weight: 600; color: var(--ink); }
+  .dist.inside { color: #fff; background: var(--fire_smoke); padding: 2px 8px; border-radius: 99px; }
+  .card h2 { font-size: 16px; margin: 6px 0 2px; line-height: 1.3; }
+  .card .meta { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .card p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.45; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .card.selected p { -webkit-line-clamp: unset; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 99px; font-size: 12.5px; font-weight: 600; text-decoration: none; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+  .btn.call { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+  .btn.quiet { border-color: transparent; color: var(--muted); padding: 0 6px; }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover, #sugg button:hover { background: var(--bg); }
+    .card:hover { background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+    #legend button:hover { background: var(--bg); }
+  }
+  .more { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+  .more summary { cursor: pointer; }
+  .lines { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+  .lines a { font-weight: 600; text-decoration: none; color: var(--accent); }
+  #chat { padding: 14px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+  /* One tab per hazard type: focuses the list, the map and the layers on that type */
+  #tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; background: var(--surface); z-index: 2; }
+  #tabs button { flex: none; height: 36px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  #tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+  #tabs button:active { transform: none; }
+  #tabs .n { font-size: 11px; font-weight: 700; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--bg); color: var(--muted); display: inline-grid; place-items: center; }
+  #tabs [aria-selected="true"] .n { background: var(--accent); color: #fff; }
+  #tabs .ico { width: 16px; height: 16px; } #tabs .ico svg { width: 10px; height: 10px; }
+  #news { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .news-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .news-head span { font-size: 11.5px; color: var(--muted); }
+  #news-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  #news-list a { color: var(--ink); font-weight: 600; text-decoration: none; line-height: 1.35; }
+  @media (hover: hover) and (pointer: fine) { #news-list a:hover { color: var(--accent); } }
+  #news-list .src { font-size: 11.5px; color: var(--muted); }
+  #news-list .empty { color: var(--muted); }
+  #ask { display: flex; gap: 6px; }
+  #ask input { flex: 1; width: auto; height: 40px; }
+  #ask button { height: 40px; }
+  #focus, #filter { font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  #focus button, #filter button { height: 24px; font-size: 12px; padding: 0 8px; }
+  .chat-head { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .chat-head b { font-size: 14px; }
+  .tts { margin-left: auto; color: var(--muted); display: flex; align-items: center; gap: 4px; cursor: pointer; }
+  .tts input { width: auto; height: auto; }
+  #reset { height: 26px; font-size: 12px; padding: 0 8px; }
+  #thread { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 320px; overflow-y: auto; }
+  #thread:empty { display: none; }
+  .msg { font-size: 14px; line-height: 1.5; padding: 9px 12px; border-radius: 12px; max-width: 92%; }
+  .msg.user { justify-self: end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .msg.bot { justify-self: start; background: var(--bg); border-bottom-left-radius: 4px; }
+  .msg .did { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .msg .srcs { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .msg .srcs a { color: var(--accent); }
+  .msg .listen { margin-top: 6px; height: 26px; font-size: 12px; padding: 0 8px; }
+  .dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+  .mic { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; color: var(--accent); }
+  .mic.on { background: var(--fire_smoke); border-color: var(--fire_smoke); color: #fff; animation: blink 1.2s infinite; }
+  /* One scrollable row of suggestions instead of a stack that pushes the cards down */
+  #sugg { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px;
+    mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 24px), transparent); }
+  #sugg::-webkit-scrollbar { display: none; }
+  #sugg button { flex: none; height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 99px; background: var(--surface); white-space: nowrap; }
+  .msg, .mapchip { transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .msg { @starting-style { opacity: 0; transform: translateY(6px); } }
+  .mapchip { @starting-style { opacity: 0; transform: translate(-50%, -6px); } }
+  @media (prefers-reduced-motion: reduce) { .msg, .mapchip { transition: opacity 150ms ease; } }
+  [hidden] { display: none !important; }
+  #sos { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 6px 6px 12px; border-radius: 99px; background: color-mix(in srgb, var(--fire_smoke) 10%, var(--surface)); color: var(--fire_smoke); font-size: 13px; font-weight: 600; }
+  #sos a { color: #fff; background: var(--fire_smoke); font-weight: 700; font-size: 14px; text-decoration: none; padding: 4px 14px; border-radius: 99px; }
+  .empty { padding: 24px 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  @media (max-width: 760px) {
+    body { height: auto; }
+    main { grid-template-columns: 1fr; }
+    #map { height: 55vh; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    #status { margin-left: 0; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Ops Map <span>· what affects you right now</span></h1>
+  <form id="find">
+    <input id="zip" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="Search a ZIP code" aria-label="ZIP code">
+    <button type="button" id="geo" aria-label="Use my current location" title="Use my current location">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="3.5" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button type="submit" class="go" aria-label="Search">
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </form>
+  <div id="status" role="status"><span class="dot"></span><span id="status-text">Enter a ZIP or share your location</span></div>
+</header>
+<main>
+  <div id="map"><svg id="svg" role="img" aria-label="Map of hazards near you"></svg><div id="legend"></div>
+    <div id="radctl" class="mapcard">
+      <div class="row"><label for="rad">Show hazards within</label><output id="radv" for="rad">5 mi</output></div>
+      <input type="range" id="rad" min="1" max="100" step="1" value="5">
+      <div class="ticks"><span>1</span><span>25</span><span>50</span><span>75</span><span>100 mi</span></div>
+    </div>
+    <button type="button" id="locate" class="mapbtn" aria-label="Go to my current location" title="My current location">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="currentColor"/><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <button type="button" id="here" class="mapchip" hidden>Check this area</button>
+    <div id="tools" role="toolbar" aria-label="Draw your own area">
+      <button type="button" data-tool="pan" aria-pressed="true" title="Move the map" aria-label="Move the map">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg></button>
+      <button type="button" data-tool="polygon" aria-pressed="false" title="Draw a shape point by point" aria-label="Draw a polygon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l9-4 7 8-5 10-12-3z"/><circle cx="5" cy="7" r="1.6"/><circle cx="14" cy="3" r="1.6"/><circle cx="21" cy="11" r="1.6"/><circle cx="16" cy="21" r="1.6"/><circle cx="4" cy="18" r="1.6"/></svg></button>
+      <button type="button" data-tool="rect" aria-pressed="false" title="Draw a rectangle" aria-label="Draw a rectangle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="1"/></svg></button>
+      <button type="button" data-tool="circle" aria-pressed="false" title="Add a radius circle" aria-label="Add a radius circle">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 12h8.5"/><circle cx="12" cy="12" r="1.4"/></svg></button>
+      <button type="button" data-tool="erase" aria-pressed="false" title="Erase a drawn area" aria-label="Erase a drawn area">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3l5 5-10 10H6l-3-3zM9 9l6 6M6 18h14"/></svg></button>
+      <button type="button" id="clear-areas" class="txt" hidden>Clear all</button>
+      <span id="tool-hint" aria-live="polite"></span>
+    </div>
+    <div id="pop" class="pop" role="dialog" aria-label="Details" hidden></div>
+    <div id="attrib">Imagery: USGS · Radar: NOAA/NWS · Fire detections: NASA FIRMS · Roads and labels: Esri</div></div>
+  <aside aria-label="Incidents near you">
+    <div id="place"><div class="src" id="src"></div><div class="where" id="where">Anywhere in the US</div><div class="count" id="count">Hazards within your radius show here, nearest first.</div>
+      <div id="sos"><span>Life in danger? Call now</span><a href="tel:911">911</a></div></div>
+    <nav id="tabs" role="tablist" aria-label="Incident types"></nav>
+    <section id="news" aria-label="Latest from the web" hidden>
+      <div class="news-head"><b id="news-title">Latest from the web</b><span>via Tavily</span></div>
+      <ol id="news-list"></ol>
+    </section>
+    <section id="chat" aria-label="Ask about your area">
+      <div class="chat-head"><b>Ask about your area</b>
+        <label class="tts"><input type="checkbox" id="speak"> Read aloud</label>
+        <button type="button" id="reset" hidden>New chat</button></div>
+      <ol id="thread" aria-live="polite"></ol>
+      <div id="focus" hidden>Asking about <b id="focus-title"></b><button type="button" id="focus-clear">Any issue</button></div>
+      <div id="filter" hidden><span id="filter-text"></span><button type="button" id="filter-clear">Show all</button></div>
+      <div id="sugg" aria-label="Suggested questions"></div>
+      <form id="ask">
+        <button type="button" id="mic" class="mic" aria-label="Speak your question" title="Speak your question" hidden>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+        </button>
+        <input id="q" maxlength="500" placeholder="Type or tap the mic to ask…" aria-label="Your question">
+        <button class="primary" type="submit">Ask</button>
+      </form>
+    </section>
+    <ul id="list" aria-live="polite"></ul>
+  </aside>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-tile@1.0.0/dist/d3-tile.min.js"></script>
+<script>
+const API = "/api";
+const TYPES = {
+  storm_heat: "Storm or heat", fire_smoke: "Wildfire or smoke", outage: "Outage",
+  road_closure: "Road closure", help: "Where to get help",
+};
+const MI_TO_DEG = 1.609344 / 111.32;  // miles to degrees of arc on the globe
+// National lines, checked on fema.gov, samhsa.gov, redcross.org, fhwa.dot.gov and 211.org (2026-12-12).
+// shortcut: national numbers only; local lines (utility outage, county) need a contacts field filled by the scout.
+const HOTLINES = {
+  // [what it's for, number, short name for the call button]
+  storm_heat: [["Local help, cooling or warming centers", "211", "211"], ["FEMA Helpline (declared disasters)", "1-800-621-3362", "FEMA"]],
+  fire_smoke: [["Report a fire or get rescued", "911", "911"], ["Local help and evacuation info", "211", "211"]],
+  outage: [["Local help (food, medical power needs)", "211", "211"]],
+  road_closure: [["Road conditions in your state", "511", "511"]],
+  help: [["Red Cross shelters", "1-800-733-2767", "Red Cross"], ["Local help", "211", "211"], ["Disaster Distress Helpline (call or text)", "1-800-985-5990", "Distress line"]],
+};
+
+// Satellite base (USGS, public domain, US only) with Esri road and place-name overlays on top.
+const TILES = [
+  (x, y, z) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,
+  // Live radar from the NWS (the same base-reflectivity mosaic radar.weather.gov shows), as WMS tiles.
+  // The 5-minute stamp makes the browser refetch each new sweep.
+  (x, y, z) => {
+    const world = 2 * Math.PI * 6378137, res = world / 2 ** z, x0 = -world / 2 + x * res, y1 = world / 2 - y * res;
+    return `https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap`
+      + `&LAYERS=conus_bref_qcd&STYLES=&FORMAT=image/png&TRANSPARENT=true&CRS=EPSG:3857&WIDTH=256&HEIGHT=256`
+      + `&BBOX=${x0},${y1 - res},${x0 + res},${y1}&t=${Math.floor(Date.now() / 3e5)}`;
+  },
+  (x, y, z) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/${z}/${y}/${x}`,
+  (x, y, z) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`,
+];
+const US_EXTENT = { type: "MultiPoint", coordinates: [[-125, 24], [-66, 49.5]] };
+
+const svg = d3.select("#svg");
+const tileG = TILES.map(() => svg.append("g")), RADAR = 1;
+const outlookG = svg.append("g").attr("class", "outlook");
+const heatG = svg.append("g").attr("class", "heat"), areaG = svg.append("g"), draftG = svg.append("g");
+const RISK = { TSTM: "General thunderstorms", MRGL: "Marginal risk of severe storms", SLGT: "Slight risk of severe storms",
+  ENH: "Enhanced risk of severe storms", MDT: "Moderate risk of severe storms", HIGH: "High risk of severe storms" };
+const ringG = svg.append("g"), hazG = svg.append("g").attr("class", "hazards"), pinG = svg.append("g"), chatG = svg.append("g");
+// 24x24 glyphs drawn white inside each marker; FILLED ones are solid, the rest are line icons.
+const ICONS = {
+  fire_smoke: "M12 2c.5 3.5 4.5 5.5 4.5 10a4.5 4.5 0 0 1-9 0c0-2.2 1-3.6 2.2-4.8.2 1.9 1 3 2.3 3.3C11.300 8 10.800 5.200 12 2z",
+  storm_heat: "M13.5 2 5 13.5h6L10 22l9-12h-6.2z",
+  outage: "M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4",
+  road_closure: "M3 8h18v6H3zM7.5 8 5 14M13 8l-2.5 6M18.5 8 16 14M6 14v6M18 14v6",
+  help: "M3.5 11 12 3.5l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20",
+};
+const FILLED = new Set(["fire_smoke", "storm_heat"]);
+let state = { center: null, radius: 5, incidents: new Map(), selected: null, place: "", types: null, focus: null, history: [], hidden: new Set(), hotspots: [], outlook: [], chatPlaces: [], tab: null,
+  tool: "pan", areas: [], draft: null, scope: null, proj: null };
+let stream;
+
+// Zoom drives a Web Mercator projection directly (k = world width in px), so tiles and shapes line up.
+// While a drawing tool is on, dragging draws instead of panning; the scroll wheel still zooms.
+const zoom = d3.zoom().scaleExtent([1 << 10, 1 << 24])
+  .filter(e => (e.type === "wheel" || state.tool === "pan") && (!e.ctrlKey || e.type === "wheel") && !e.button)
+  .on("zoom", e => {
+  render(e.transform);
+  // After the user pans away from the checked spot, offer to check the area now in view.
+  if (e.sourceEvent) closePop();  // the popover belongs to a spot on the map; it would drift when panning
+  if (!e.sourceEvent || !state.center) return;
+  const [w, h] = size(), t = e.transform;
+  const mid = d3.geoMercator().scale(t.k / (2 * Math.PI)).translate([t.x, t.y]).invert([w / 2, h / 2]);
+  const miles = d3.geoDistance(mid, [state.center.lon, state.center.lat]) * 3958.8;
+  state.view = mid;
+  document.getElementById("here").hidden = miles < Math.max(state.radius / 2, 1);
+});
+svg.call(zoom);
+
+const ico = t => `<span class="ico" style="background:var(--${t})"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="glyph${FILLED.has(t) ? " fill" : ""}" d="${ICONS[t]}"/></svg></span>`;
+
+function legend() {
+  d3.select("#legend").html(Object.entries(TYPES).map(([t, l]) =>
+    `<button type="button" data-t="${t}" aria-pressed="${!state.hidden.has(t)}">${ico(t)}${l}</button>`).join("")
+    + `<button type="button" data-t="hotspots" aria-pressed="${!state.hidden.has("hotspots")}"><span class="heat-key"></span>Satellite fire heat (24 h)</button>`
+    + `<button type="button" data-t="radar" aria-pressed="${!state.hidden.has("radar")}"><span class="heat-key radar-key"></span>Weather radar (live)</button>`
+    + `<button type="button" data-t="outlook" aria-pressed="${!state.hidden.has("outlook")}"><span class="heat-key outlook-key"></span>Severe storm outlook (today)</button>`
+    + `<div class="note">Dashed outline = approximate area<br>Dashed ring = found by the chat on the web</div>`);
+  document.querySelectorAll("#legend button").forEach(b => b.onclick = () => {
+    state.hidden.has(b.dataset.t) ? state.hidden.delete(b.dataset.t) : state.hidden.add(b.dataset.t);
+    legend(); draw(); list();
+  });
+}
+legend();
+
+function size() { const r = document.getElementById("map").getBoundingClientRect(); return [r.width, r.height]; }
+
+// Feeds mix ring orders; d3 wants clockwise. Fix each polygon on its own: one covering more than half the globe is backwards.
+function rewind(g) {
+  const fix = poly => d3.geoArea({ type: "Polygon", coordinates: poly }) > 2 * Math.PI ? poly.map(r => r.slice().reverse()) : poly;
+  return g.type === "Polygon" ? { ...g, coordinates: fix(g.coordinates) } : { ...g, coordinates: g.coordinates.map(fix) };
+}
+
+function shapeOf(i) {
+  if (i.geometry && /Polygon/.test(i.geometry.type)) return rewind(i.geometry);
+  if (i.geometry && /LineString/.test(i.geometry.type)) return i.geometry;  // road closures follow the road
+  if (i.point && i.radius_km) return d3.geoCircle().center(i.point).radius(i.radius_km / 111.32)();
+  return null;
+}
+
+// Fit the view to the ring (plus a margin), or to the lower 48 before a location is known.
+function fit() {
+  const [w, h] = size();
+  const view = state.center
+    ? d3.geoCircle().center([state.center.lon, state.center.lat]).radius(state.radius * MI_TO_DEG * 1.25)() : US_EXTENT;
+  const p = d3.geoMercator().fitExtent([[24, 24], [w - 24, h - 24]], view);
+  svg.call(zoom.transform, d3.zoomIdentity.translate(...p.translate()).scale(p.scale() * 2 * Math.PI));
+}
+
+function draw() { render(d3.zoomTransform(svg.node())); }
+
+function render(t) {
+  const [w, h] = size();
+  const proj = d3.geoMercator().scale(t.k / (2 * Math.PI)).translate([t.x, t.y]), path = d3.geoPath(proj);
+  const tiles = d3.tile().size([w, h]).scale(t.k).translate([t.x, t.y])();
+  const [tx, ty] = tiles.translate, s = tiles.scale;
+  tileG.forEach((g, i) => g.attr("class", i === RADAR ? "radar" : null).selectAll("image")
+    .data(i === RADAR && state.hidden.has("radar") ? [] : tiles, d => d).join("image")
+    .attr("href", d => TILES[i](...d3.tileWrap(d)))
+    .attr("x", ([x]) => (x + tx) * s).attr("y", ([, y]) => (y + ty) * s).attr("width", s).attr("height", s));
+  state.proj = proj;
+
+  areaG.selectAll("path").data(state.areas, a => a.id).join("path").attr("class", "area").attr("d", a => path(a.geo))
+    .on("click", (e, a) => { if (state.tool === "erase") { state.areas = state.areas.filter(x => x !== a); areasChanged(); } });
+  drawDraft(proj, path);
+
+  ringG.selectAll("*").remove();
+  if (state.center && !state.areas.length) {
+    const c = [state.center.lon, state.center.lat], ring = path(d3.geoCircle().center(c).radius(state.radius * MI_TO_DEG)());
+    ringG.append("path").attr("class", "ring-halo").attr("d", ring);
+    ringG.append("path").attr("class", "ring").attr("d", ring);
+    const p = proj(c);
+    if (p) {
+      ringG.append("circle").attr("class", "you-pulse").attr("cx", p[0]).attr("cy", p[1]).attr("r", 8);
+      ringG.append("circle").attr("class", "you").attr("cx", p[0]).attr("cy", p[1]).attr("r", 7);
+      ringG.append("text").attr("class", "you-label").attr("x", p[0] + 12).attr("y", p[1] + 4)
+        .text(state.source === "gps" ? "You are here" : state.source === "map" ? "Checked spot" : state.place);
+    }
+  }
+
+  const items = visible();
+  hazG.selectAll("path").data(items.filter(shapeOf), d => d.id).join("path")
+    .attr("class", d => `hazard${/LineString/.test(d.geometry?.type) ? " line" : ""}${d.radius_approx ? " approx" : ""}${d.id === state.selected ? " selected" : ""}`)
+    .attr("d", d => path(shapeOf(d))).attr("fill", d => `var(--${d.type})`).attr("stroke", d => `var(--${d.type})`)
+    .on("click", (e, d) => { if (state.tool === "pan") { e.stopPropagation(); openIncident(d.id, d3.pointer(e, svg.node())); } });
+  // An icon marker for every incident: at its point, or at the centre of its outline.
+  const at = d => d.geometry ? path.centroid(shapeOf(d)) : proj(d.point);
+  const pins = items.map(d => ({ d, xy: (d.geometry || d.point) && at(d) })).filter(p => p.xy && isFinite(p.xy[0]));
+  pinG.selectAll("g.pin").data(pins, p => p.d.id).join(enter => {
+    const g = enter.append("g").attr("class", "pin");
+    g.append("circle").attr("r", 13);
+    g.append("path").attr("transform", "translate(-8,-8) scale(0.667)");
+    return g;
+  }).attr("transform", p => `translate(${p.xy[0]},${p.xy[1]}) scale(${p.d.id === state.selected ? 1.25 : 1})`)
+    .on("click", (e, p) => { e.stopPropagation(); openIncident(p.d.id, p.xy); })
+    .call(g => g.select("circle").attr("fill", p => `var(--${p.d.type})`))
+    .call(g => g.select("path").attr("d", p => ICONS[p.d.type]).attr("class", p => `glyph${FILLED.has(p.d.type) ? " fill" : ""}`));
+
+  // Places the chat found on the web: same icons, with a dashed ring so they read as "from the chat, unverified".
+  const cp = state.chatPlaces.filter(p => !state.hidden.has(p.type)).map(p => ({ p, xy: proj([p.lon, p.lat]) }))
+    .filter(c => c.xy && isFinite(c.xy[0]));
+  chatG.selectAll("g.pin").data(cp, c => c.p.name).join(enter => {
+    const g = enter.append("g").attr("class", "pin chat");
+    g.append("circle").attr("class", "ring").attr("r", 17);
+    g.append("circle").attr("r", 12);
+    g.append("path").attr("transform", "translate(-7.5,-7.5) scale(0.625)");
+    return g;
+  }).attr("transform", c => `translate(${c.xy[0]},${c.xy[1]})`)
+    .on("click", (e, c) => { e.stopPropagation(); openPlace(c.p, c.xy); })
+    .call(g => g.select("circle:not(.ring)").attr("fill", c => `var(--${c.p.type})`))
+    .call(g => g.select("path").attr("d", c => ICONS[c.p.type]).attr("class", c => `glyph${FILLED.has(c.p.type) ? " fill" : ""}`));
+
+  // Heat map of satellite fire detections, weighted by fire radiative power.
+  outlookG.selectAll("path").data(state.hidden.has("outlook") ? [] : state.outlook).join("path")
+    .attr("d", f => path(f.geometry)).attr("fill", f => f.properties.fill || "#c1e9c1").attr("stroke", f => f.properties.stroke || "#55bb55");
+
+  heatG.selectAll("*").remove();
+  if (!state.hidden.has("hotspots") && state.hotspots.length) {
+    const pts = state.hotspots.filter(h => !state.areas.length || inAreas([h.lon, h.lat]))
+      .map(h => [...proj([h.lon, h.lat]), h.frp]).filter(p => isFinite(p[0]));
+    const contours = d3.contourDensity().x(p => p[0]).y(p => p[1]).weight(p => Math.sqrt(p[2] + 1))
+      .size(size()).bandwidth(18).thresholds(10)(pts);
+    const color = d3.scaleSequential(d3.interpolateYlOrRd).domain([0, d3.max(contours, c => c.value) || 1]);
+    heatG.selectAll("path").data(contours).join("path").attr("d", d3.geoPath()).attr("fill", c => color(c.value));
+    heatG.selectAll("circle").data(pts).join("circle").attr("class", "spot").attr("cx", p => p[0]).attr("cy", p => p[1]).attr("r", 2);
+  }
+}
+
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
+}
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+
+function visible() {
+  // distance check too, so shrinking the slider drops incidents at once, before the refetch lands
+  const all = [...state.incidents.values()].filter(i => !state.hidden.has(i.type) && (!state.tab || i.type === state.tab)
+    && (state.areas.length ? incidentInAreas(i) : i.distance_mi <= state.radius));
+  return state.types ? all.filter(i => state.types.includes(i.type)) : all;
+}
+
+const tel = n => `tel:${n.replace(/-/g, "")}`;
+const PHONE = `<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.6a1 1 0 0 1-.25 1z"/></svg>`;
+
+function card(i) {
+  // A far-away fire shouldn't lead with "Call 911"; put 911 first only when you're in or next to it.
+  const lines = HOTLINES[i.type] || [];
+  const [first, ...rest] = i.type === "fire_smoke" && i.distance_mi > 1 ? [...lines].reverse() : lines;
+  const inside = i.distance_mi === 0 && shapeOf(i);
+  const where = i.distance_mi > 0 ? `${i.distance_mi.toFixed(1)} mi away` : inside ? "You're inside this area" : "At your location";
+  return `
+    <li class="card${i.id === state.selected ? " selected" : ""}" data-id="${esc(i.id)}" tabindex="0" style="border-left-color:var(--${i.type})">
+      <div class="top"><span class="chip">${ico(i.type)}${TYPES[i.type]}</span>
+        <span class="dist${inside ? " inside" : ""}">${where}</span></div>
+      <h2>${esc(i.title)}</h2>
+      <div class="meta">${i.status === "contained" ? "Contained" : "Active"} · updated ${ago(i.updated_at)}${i.radius_approx ? " · approximate area" : ""}</div>
+      ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}
+      <div class="acts">
+        ${first ? `<a class="btn call" href="${tel(first[1])}" title="${esc(first[0])}: ${first[1]}">${PHONE}Call ${first[2]}</a>` : ""}
+        <button type="button" class="btn ask-this">Ask about this</button>
+        <a class="btn quiet" href="${esc(i.source_url)}" target="_blank" rel="noopener">Source ↗</a>
+      </div>
+      ${rest.length ? `<details class="more"><summary>More numbers</summary><ul class="lines">
+        ${rest.map(([l, n]) => `<li>${esc(l)}: <a href="${tel(n)}">${n}</a></li>`).join("")}
+      </ul></details>` : ""}
+    </li>`;
+}
+
+function list() {
+  const items = visible().sort((a, b) => a.distance_mi - b.distance_mi);
+  document.getElementById("where").textContent = state.place || "Anywhere in the US";
+  document.getElementById("count").textContent = state.center
+    ? (state.areas.length ? `${items.length} active in your ${state.areas.length === 1 ? "drawn area" : `${state.areas.length} drawn areas`}`
+      : `${items.length} active within ${state.radius} mi`) : "Hazards within your radius show here, nearest first.";
+  document.getElementById("list").innerHTML = items.length ? items.map(card).join("")
+    : state.center ? `<li class="empty">Nothing ${state.types ? "of that kind " : ""}active ${state.areas.length
+      ? "in your drawn area. Draw a bigger area, or clear it to go back to the radius." : `within ${state.radius} miles. Try a wider radius to check further out.`}</li>` : "";
+  document.querySelectorAll(".card").forEach(el => {
+    el.onclick = e => { if (!e.target.closest("a, button, summary")) select(el.dataset.id); };
+    el.onkeydown = e => { if (e.key === "Enter" && e.target === el) select(el.dataset.id); };
+    el.querySelector(".ask-this").onclick = () => focusOn(el.dataset.id);
+  });
+  tabs();
+  const f = document.getElementById("filter");
+  f.hidden = !state.types;
+  if (state.types) document.getElementById("filter-text").textContent = `Showing ${state.types.map(t => TYPES[t]).join(", ")} only`;
+}
+
+// --- Tabs: one per hazard type. A tab focuses the list and map on that type, switches on its layers,
+// and loads the latest local web coverage for it through Tavily. ---
+const TABS = [[null, "All"], ["storm_heat", "Storms"], ["fire_smoke", "Fires"], ["outage", "Outages"], ["road_closure", "Roads"], ["help", "Shelters"]];
+const LAYERS = { storm_heat: { radar: 1, outlook: 1, hotspots: 0 }, fire_smoke: { radar: 0, outlook: 0, hotspots: 1 },
+  outage: { radar: 0, outlook: 0, hotspots: 0 }, road_closure: { radar: 0, outlook: 0, hotspots: 0 }, help: { radar: 0, outlook: 0, hotspots: 0 } };
+
+function tabs() {
+  const inReach = [...state.incidents.values()].filter(i => state.areas.length ? incidentInAreas(i) : i.distance_mi <= state.radius);
+  document.getElementById("tabs").innerHTML = TABS.map(([t, l]) => {
+    const n = t ? inReach.filter(i => i.type === t).length : inReach.length;
+    return `<button type="button" role="tab" data-t="${t || ""}" aria-selected="${state.tab === t}">${t ? ico(t) : ""}${l}<span class="n">${n}</span></button>`;
+  }).join("");
+  document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => setTab(b.dataset.t || null));
+}
+
+function setTab(t) {
+  state.tab = t; state.types = null;
+  for (const [layer, on] of Object.entries(LAYERS[t] || { radar: 1, outlook: 1, hotspots: 1 })) on ? state.hidden.delete(layer) : state.hidden.add(layer);
+  legend(); draw(); list(); loadNews();
+  suggest(t ? QUICK[t] : STARTERS);
+}
+
+const newsCache = new Map();
+async function loadNews() {
+  const box = document.getElementById("news");
+  if (!state.center) return (box.hidden = true);
+  const { lat, lon } = fetchScope(), type = state.tab || "all";
+  const key = `${lat.toFixed(2)},${lon.toFixed(2)},${type}`;
+  document.getElementById("news-title").textContent = `Latest ${state.tab ? TABS.find(x => x[0] === state.tab)[1].toLowerCase() : "local"} news`;
+  box.hidden = false;
+  const listEl = document.getElementById("news-list");
+  if (!newsCache.has(key)) {
+    listEl.innerHTML = `<li class="empty">Searching the web…</li>`;
+    try { newsCache.set(key, await json(`${API}/news?lat=${lat}&lon=${lon}&type=${type}`)); }
+    catch { listEl.innerHTML = `<li class="empty">Web search isn't available right now.</li>`; return; }
+  }
+  if (key !== `${fetchScope().lat.toFixed(2)},${fetchScope().lon.toFixed(2)},${state.tab || "all"}`) return;  // the tab or place changed meanwhile
+  const items = newsCache.get(key).items || [];
+  const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
+  listEl.innerHTML = items.length ? items.slice(0, 4).map(n => `<li><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a>
+    <div class="src">${esc(host(n.url))}${n.published ? ` · ${ago(n.published)}` : ""}</div></li>`).join("")
+    : `<li class="empty">No local coverage in the last day.</li>`;
+}
+
+// --- Chat: questions in plain language become a short answer plus page actions (radius, filter, focus) ---
+const STARTERS = ["What should I do right now?", "Where's the nearest open shelter?", "Any fires or smoke within 25 miles?", "Are any roads closed near me?"];
+
+function suggest(prompts) {
+  document.getElementById("sugg").innerHTML = prompts.map(p => `<button type="button">${esc(p)}</button>`).join("");
+  document.querySelectorAll("#sugg button").forEach(b => b.onclick = () => ask(b.textContent));
+}
+
+function focusOn(id) {
+  state.focus = id;
+  const i = state.incidents.get(id);
+  document.getElementById("focus").hidden = !i;
+  if (!i) return;
+  document.getElementById("focus-title").textContent = i.title;
+  if (state.selected !== id) select(id);
+  suggest([`Is ${i.title} still a danger?`, "What should I do about this?", "Who do I call about this?"]);
+  document.getElementById("q").focus();
+}
+
+const thread = document.getElementById("thread");
+
+function bubble(cls, html) {
+  const li = document.createElement("li");
+  li.className = `msg ${cls}`; li.innerHTML = html;
+  thread.append(li); thread.scrollTop = thread.scrollHeight;
+  document.getElementById("reset").hidden = false;
+  return li;
+}
+
+// One plain line saying what the answer changed on the page, so the map change is never a surprise.
+function didText(a, radiusBefore) {
+  const parts = [];
+  if (a.radius_mi && a.radius_mi !== radiusBefore) parts.push(`radius set to ${Math.round(a.radius_mi)} mi`);
+  if (a.types?.length) parts.push(`showing ${a.types.map(t => TYPES[t].toLowerCase()).join(", ")} only`);
+  if (a.select_id && state.incidents.has(a.select_id)) parts.push(`opened "${state.incidents.get(a.select_id).title}"`);
+  return parts.length ? `On the map: ${parts.join(" · ")}` : "";
+}
+
+async function ask(question, byVoice = false) {
+  if (!state.center) return status("Choose a location first");
+  const input = document.getElementById("q");
+  input.value = ""; input.disabled = true;
+  bubble("user", esc(question));
+  const pending = bubble("bot", `<span class="dots" aria-label="Thinking"><span></span><span></span><span></span></span>`);
+  // After a couple of seconds the answer is probably coming from a live web search; say so.
+  const slow = setTimeout(() => { if (pending.querySelector(".dots")) pending.insertAdjacentHTML("beforeend", ` <span class="did">Checking live sources with Tavily…</span>`); }, 2500);
+  const radiusBefore = state.radius;
+  try {
+    const r = await json(`${API}/chat`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      question, lat: fetchScope().lat, lon: fetchScope().lon, radius_mi: fetchScope().radius,
+      incident_id: state.focus || null, history: state.history.slice(-6) }) });
+    state.history.push({ role: "user", content: question }, { role: "assistant", content: r.answer });
+    const a = r.actions || {};
+    // The answer decides what the map shows: move to another place, filter, open one, pin web finds.
+    if (a.view) {
+      await setRadius(Math.min(Math.max(Math.round(a.view.radius_mi || 10), 1), 100), false);
+      watch({ lat: a.view.lat, lon: a.view.lon }, "map");  // not awaited: the answer shows now, the feed poll finishes behind it
+    }
+    if (r.places?.length) { state.chatPlaces = [...state.chatPlaces.filter(p => !r.places.some(q => q.name === p.name)), ...r.places]; }
+    if (a.types?.length === 1) setTab(a.types[0]);  // a question about one hazard opens its tab
+    else if (a.types?.length) state.types = a.types;
+    if (a.select_id && state.incidents.has(a.select_id)) state.selected = a.select_id;
+    if (!a.view && a.radius_mi && a.radius_mi !== state.radius) await setRadius(Math.min(Math.round(a.radius_mi), 100), true);
+    else { draw(); list(); }
+    const did = didText(a, radiusBefore) + (a.view ? `${didText(a, radiusBefore) ? " · " : "On the map: "}moved to ${a.view.label || "that area"}` : "")
+      + (r.places?.length ? ` · pinned ${r.places.length} place${r.places.length > 1 ? "s" : ""} from the web` : "");
+    const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return null; } };
+    const srcs = (r.sources || []).filter(host);
+    pending.innerHTML = `${esc(r.answer)}${did ? `<div class="did">${esc(did)}</div>` : ""}
+      ${srcs.length ? `<div class="srcs">From the web: ${srcs.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(host(u))}</a>`).join(" · ")}</div>` : ""}
+      ${tts ? `<button type="button" class="listen">Listen</button>` : ""}`;
+    pending.querySelector(".listen")?.addEventListener("click", () => say(r.answer));
+    if (byVoice || document.getElementById("speak").checked) say(r.answer);
+    suggest(r.suggestions?.length ? r.suggestions : STARTERS);
+  } catch (e) {
+    pending.textContent = /not configured/i.test(e.message)
+      ? "Chat isn't set up yet: the server needs a Claude API key."
+      : "Sorry, I couldn't answer that just now. For danger, call 911; for local help, call 211.";
+  } finally { clearTimeout(slow); input.disabled = false; input.focus(); thread.scrollTop = thread.scrollHeight; }
+}
+
+// --- Voice: browser speech recognition for dictation, speech synthesis for reading answers aloud ---
+const tts = "speechSynthesis" in window;
+function say(text) {
+  if (!tts) return;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(text), { lang: "en-US", rate: 1 }));
+}
+
+const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Rec) {
+  const mic = document.getElementById("mic"), input = document.getElementById("q");
+  mic.hidden = false;
+  let rec = null;
+  mic.onclick = () => {
+    if (rec) return rec.stop();
+    speechSynthesis?.cancel();
+    rec = Object.assign(new Rec(), { lang: "en-US", interimResults: true, maxAlternatives: 1 });
+    let finalText = "";
+    rec.onresult = e => {
+      const r = [...e.results];
+      finalText = r.filter(x => x.isFinal).map(x => x[0].transcript).join(" ");
+      input.value = r.map(x => x[0].transcript).join(" ");
+    };
+    rec.onend = () => {
+      mic.classList.remove("on"); mic.setAttribute("aria-label", "Speak your question"); rec = null;
+      input.placeholder = "Type or tap the mic to ask…";
+      const q = (finalText || input.value).trim();
+      if (q) ask(q, true);
+    };
+    rec.onerror = e => status(e.error === "not-allowed" ? "Microphone blocked. Allow it in the browser, or type instead." : "Didn't catch that. Try again or type.");
+    rec.start();
+    mic.classList.add("on"); mic.setAttribute("aria-label", "Stop listening");
+    input.placeholder = "Listening… speak your question";
+  };
+}
+
+try { document.getElementById("speak").checked = localStorage.getItem("ops-speak") === "1"; } catch {}
+document.getElementById("speak").onchange = e => {
+  try { localStorage.setItem("ops-speak", e.target.checked ? "1" : "0"); } catch {}
+  if (!e.target.checked && tts) speechSynthesis.cancel();
+};
+if (!tts) document.querySelector(".tts").hidden = true;
+document.getElementById("reset").onclick = () => {
+  thread.innerHTML = ""; state.history = []; state.focus = null; state.types = null; state.chatPlaces = []; closePop();
+  document.getElementById("focus").hidden = true; document.getElementById("reset").hidden = true;
+  if (tts) speechSynthesis.cancel();
+  suggest(STARTERS); draw(); list();
+};
+
+document.getElementById("ask").onsubmit = e => { e.preventDefault(); const q = document.getElementById("q").value.trim(); if (q) ask(q); };
+document.getElementById("focus-clear").onclick = () => { state.focus = null; document.getElementById("focus").hidden = true; suggest(STARTERS); };
+document.getElementById("filter-clear").onclick = () => { state.types = null; setTab(null); };
+suggest(STARTERS);
+
+function select(id) {
+  state.selected = state.selected === id ? null : id;
+  draw(); list();
+  document.querySelector(`.card[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: "nearest" });
+}
+
+function status(text, live = false) {
+  document.getElementById("status-text").textContent = text;
+  document.getElementById("status").classList.toggle("live", live);
+}
+
+async function json(url, opts) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+
+let loadSeq = 0;
+// Where to fetch: the drawn areas' bounding circle when there are any, else the ring around the location.
+const fetchScope = () => state.scope || { lat: state.center.lat, lon: state.center.lon, radius: state.radius };
+
+async function load() {
+  const { lat, lon, radius } = fetchScope(), seq = ++loadSeq;
+  const [d, hot] = await Promise.all([
+    json(`${API}/incidents?lat=${lat}&lon=${lon}&radius_mi=${radius}`),
+    json(`${API}/hotspots?lat=${lat}&lon=${lon}&radius_mi=${Math.min(radius * 1.5, 300)}`).catch(() => []),
+  ]);
+  if (seq !== loadSeq) return;  // a newer radius or location was asked for meanwhile; drop this stale answer
+  state.incidents = new Map(d.incidents.map(i => [i.id, i]));
+  state.hotspots = hot;
+  draw(); list();
+}
+
+// --- Popover on the map: tap a marker, an outline or the fire heat to see it, call, or ask about it ---
+const QUICK = {
+  fire_smoke: ["Do I need to evacuate?", "Where's the nearest shelter?", "Is there smoke near me?"],
+  storm_heat: ["How do I stay safe?", "Where's the nearest shelter?", "When does this end?"],
+  outage: ["When will power be back?", "Where can I charge devices or keep warm?", "Who do I call?"],
+  road_closure: ["What's an alternative route?", "When will it reopen?", "Is it safe to drive nearby?"],
+  help: ["Is it open now?", "What should I bring?", "How do I get there?"],
+};
+const pop = document.getElementById("pop");
+
+function showPop(xy, html) {
+  const [w, h] = size(), W = 290;
+  const below = xy[1] < 230;  // near the top edge, open downwards instead
+  const left = Math.max(8, Math.min(w - W - 8, xy[0] - W / 2));
+  pop.style.left = `${left}px`;
+  pop.style.top = below ? `${xy[1] + 18}px` : "";
+  pop.style.bottom = below ? "" : `${h - xy[1] + 18}px`;
+  pop.style.setProperty("--origin", `${xy[0] - left}px ${below ? "0" : "100%"}`);
+  pop.innerHTML = `<button type="button" class="x" aria-label="Close">×</button>${html}`;
+  pop.hidden = false;
+  pop.querySelector(".x").onclick = closePop;
+}
+function closePop() { pop.hidden = true; }
+
+function askAbout(id, q) { closePop(); focusOn(id); ask(q); }
+
+function openPlace(p, xy) {
+  let host = ""; try { host = new URL(p.source_url).hostname.replace(/^www\./, ""); } catch {}
+  showPop(xy, `<span class="chip">${ico(p.type)}${TYPES[p.type]} · from the web</span>
+    <h3>${esc(p.name)}</h3>
+    <div class="meta">Found by the chat on ${esc(host)} · not yet confirmed by an official feed</div>
+    ${p.detail ? `<p>${esc(p.detail)}</p>` : ""}
+    <div class="acts">${p.phone ? `<a class="btn call" href="${tel(p.phone)}">${PHONE}${esc(p.phone)}</a>` : ""}
+      <a class="btn quiet" href="${esc(p.source_url)}" target="_blank" rel="noopener">Source ↗</a></div>
+    <div class="qs"><span>Ask about this</span>${(QUICK[p.type] || []).map(q => `<button type="button">${q}</button>`).join("")}</div>`);
+  pop.querySelectorAll(".qs button").forEach(b => b.onclick = () => { closePop(); ask(`${b.textContent} (about ${p.name})`); });
+}
+
+function openIncident(id, xy) {
+  const i = state.incidents.get(id);
+  if (!i) return;
+  if (state.selected !== id) select(id);
+  const lines = HOTLINES[i.type] || [];
+  const ordered = i.type === "fire_smoke" && i.distance_mi > 1 ? [...lines].reverse() : lines;
+  showPop(xy, `<span class="chip">${ico(i.type)}${TYPES[i.type]}</span>
+    <h3>${esc(i.title)}</h3>
+    <div class="meta">${i.distance_mi > 0 ? `${i.distance_mi.toFixed(1)} mi away` : "Where you are"} · updated ${ago(i.updated_at)}</div>
+    ${i.summary ? `<p>${esc(i.summary)}</p>` : ""}
+    <div class="acts">${ordered.slice(0, 2).map(([l, n, s]) => `<a class="btn call" href="${tel(n)}" title="${esc(l)}">${PHONE}${s}</a>`).join("")}
+      <a class="btn quiet" href="${esc(i.source_url)}" target="_blank" rel="noopener">Source ↗</a></div>
+    <div class="qs"><span>Ask about this</span>${(QUICK[i.type] || []).map(q => `<button type="button">${q}</button>`).join("")}</div>`);
+  pop.querySelectorAll(".qs button").forEach(b => b.onclick = () => askAbout(id, b.textContent));
+}
+
+// Tapping the heat layer opens the nearest satellite detection within reach of the tap.
+svg.on("click.pop", e => {
+  if (state.tool !== "pan" || e.defaultPrevented) return;
+  const xy = d3.pointer(e, svg.node());
+  const near = state.hidden.has("hotspots") ? null : d3.least(state.hotspots
+    .map(h => ({ h, xy: state.proj([h.lon, h.lat]) })).filter(p => Math.hypot(p.xy[0] - xy[0], p.xy[1] - xy[1]) < 24),
+    p => Math.hypot(p.xy[0] - xy[0], p.xy[1] - xy[1]));
+  if (!near) {
+    // No fire detection under the tap: is it inside today's severe-storm outlook? Report the highest risk there.
+    const at = state.proj.invert(xy);
+    const hits = state.hidden.has("outlook") ? [] : state.outlook.filter(f => d3.geoContains(f.geometry, at));
+    const f = hits.at(-1);  // the feed lists categories from lowest to highest risk
+    if (!f) return closePop();
+    const label = RISK[f.properties.label] || f.properties.label2 || f.properties.label;
+    showPop(xy, `<span class="chip"><span class="heat-key outlook-key"></span>Severe storm outlook</span>
+      <h3>${esc(label)}</h3>
+      <div class="meta">NOAA Storm Prediction Center · valid until ${new Date(f.properties.expire).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" })}</div>
+      <p>Storms are possible in this area today. Keep your phone charged, know where you'd shelter, and watch for warnings.</p>
+      <div class="acts"><a class="btn call" href="tel:211">${PHONE}211</a>
+        <a class="btn quiet" href="https://www.spc.noaa.gov/products/outlook/day1otlk.html" target="_blank" rel="noopener">SPC outlook ↗</a></div>
+      <div class="qs"><span>Ask about this</span><button type="button">Will storms hit my area today?</button><button type="button">How do I stay safe in a storm?</button><button type="button">Where's the nearest shelter?</button></div>`);
+    pop.querySelectorAll(".qs button").forEach(b => b.onclick = () => { closePop(); ask(b.textContent); });
+    return;
+  }
+  const { h } = near, miles = state.center ? d3.geoDistance([h.lon, h.lat], [state.center.lon, state.center.lat]) * 3958.8 : null;
+  showPop(near.xy, `<span class="chip"><span class="heat-key"></span>Satellite fire detection</span>
+    <h3>Heat detected from space</h3>
+    <div class="meta">${miles != null ? `${miles.toFixed(1)} mi away · ` : ""}seen ${ago(h.time)} · ${esc(h.confidence)} confidence</div>
+    <p>NASA's VIIRS satellite saw a heat source here with ${h.frp.toFixed(1)} MW of fire power. It may be a wildfire, a controlled burn or industrial heat.</p>
+    <div class="acts"><a class="btn call" href="tel:911">${PHONE}911 if you see fire</a></div>
+    <div class="qs"><span>Ask about this</span><button type="button">Is there a fire near me?</button><button type="button">Is there smoke near me?</button><button type="button">Where's the nearest shelter?</button></div>`);
+  pop.querySelectorAll(".qs button").forEach(b => b.onclick = () => { closePop(); ask(`${b.textContent} (satellite heat detected at ${h.lat.toFixed(3)}, ${h.lon.toFixed(3)})`); });
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") closePop(); });
+
+// --- Drawing your own areas: polygon, rectangle, radius circle, erase. Areas replace the ring as the filter. ---
+const HINTS = {
+  pan: "", erase: "Click a drawn area to remove it",
+  polygon: "Click to add points. Click the first point or double-click to finish. Esc cancels.",
+  rect: "Drag to draw a rectangle",
+  circle: () => `Click for a ${state.radius}-mile circle, or drag to size it`,
+};
+
+const inAreas = pt => state.areas.some(a => d3.geoContains(a.geo, pt));
+function incidentInAreas(i) {
+  const shape = shapeOf(i), pt = i.point || (shape && d3.geoCentroid(shape));
+  return (pt && inAreas(pt)) || (shape && state.areas.some(a => d3.geoContains(shape, d3.geoCentroid(a.geo))));
+}
+
+function setTool(tool) {
+  state.tool = tool; state.draft = null;
+  document.querySelectorAll("#tools [data-tool]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tool === tool));
+  const m = document.getElementById("map");
+  m.classList.toggle("drawing", ["polygon", "rect", "circle"].includes(tool));
+  m.classList.toggle("erasing", tool === "erase");
+  const h = HINTS[tool];
+  document.getElementById("tool-hint").textContent = typeof h === "function" ? h() : h;
+  draw();
+}
+
+function drawDraft(proj, path) {
+  draftG.selectAll("*").remove();
+  const d = state.draft;
+  if (!d) return;
+  const geo = draftGeo(d);
+  if (geo) draftG.append("path").attr("class", "draft").attr("d", path(geo));
+  if (d.kind === "polygon") {
+    const pts = d.pts.concat(d.hover ? [d.hover] : []);
+    draftG.append("path").attr("class", "draft").attr("d", d3.line()(pts.map(proj)));
+    draftG.selectAll("circle").data(d.pts).join("circle").attr("class", "vertex").attr("r", 4.5)
+      .attr("cx", p => proj(p)[0]).attr("cy", p => proj(p)[1]);
+  }
+}
+
+// GeoJSON for a draft; polygons are run through rewind() so d3's containment test sees the inside correctly.
+function draftGeo(d) {
+  if (d.kind === "rect" && d.b) {
+    const [[x1, y1], [x2, y2]] = [d.a, d.b];
+    return rewind({ type: "Polygon", coordinates: [[[x1, y1], [x2, y1], [x2, y2], [x1, y2], [x1, y1]]] });
+  }
+  if (d.kind === "circle") {
+    const miles = d.b ? d3.geoDistance(d.a, d.b) * 3958.8 : 0;
+    return miles > 0.2 ? d3.geoCircle().center(d.a).radius(miles * MI_TO_DEG)() : null;
+  }
+  if (d.kind === "polygon" && d.pts.length >= 3) return rewind({ type: "Polygon", coordinates: [[...d.pts, d.pts[0]]] });
+  return null;
+}
+
+function finishArea(geo) {
+  state.draft = null;
+  if (geo) { state.areas.push({ id: Date.now() + Math.random(), geo }); areasChanged(); } else draw();
+}
+
+async function areasChanged() {
+  document.getElementById("clear-areas").hidden = !state.areas.length;
+  if (!state.areas.length) state.scope = null;
+  else {
+    const all = { type: "GeometryCollection", geometries: state.areas.map(a => a.geo) };
+    const [lon, lat] = d3.geoCentroid(all);
+    const verts = state.areas.flatMap(a => a.geo.coordinates.flat());
+    const radius = Math.ceil(d3.max(verts, v => d3.geoDistance([lon, lat], v)) * 3958.8) + 1;
+    state.scope = { lat, lon, radius };
+    // Watch the area's centre too, so the pollers and the scout keep it fresh.
+    json(`${API}/locations`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lat, lon, radius_mi: Math.min(radius, 100) }) }).then(() => json(`${API}/poll?lat=${lat}&lon=${lon}&radius_mi=${Math.min(radius, 100)}`, { method: "POST" })).then(load).catch(() => {});
+  }
+  draw();
+  if (state.center || state.scope) { await load(); listen(); }
+}
+
+svg.on("pointerdown.draw", e => {
+  if (!["rect", "circle"].includes(state.tool) || e.button) return;
+  const p = state.proj.invert(d3.pointer(e, svg.node()));
+  state.draft = { kind: state.tool, a: p, b: null };
+  svg.node().setPointerCapture(e.pointerId);
+});
+svg.on("pointermove.draw", e => {
+  const d = state.draft;
+  if (!d) return;
+  const p = state.proj.invert(d3.pointer(e, svg.node()));
+  if (d.kind === "polygon") d.hover = p; else d.b = p;
+  drawDraft(state.proj, d3.geoPath(state.proj));
+});
+svg.on("pointerup.draw", e => {
+  const d = state.draft;
+  if (!d || d.kind === "polygon") return;
+  if (d.kind === "circle" && !draftGeo(d)) {  // a plain click: drop a pre-made circle of the slider's radius
+    return finishArea(d3.geoCircle().center(d.a).radius(state.radius * MI_TO_DEG)());
+  }
+  finishArea(draftGeo(d));
+});
+svg.on("click.draw", e => {
+  if (state.tool !== "polygon") return;
+  const xy = d3.pointer(e, svg.node()), p = state.proj.invert(xy);
+  const d = state.draft ??= { kind: "polygon", pts: [] };
+  const first = d.pts[0] && state.proj(d.pts[0]);
+  if (d.pts.length >= 3 && Math.hypot(xy[0] - first[0], xy[1] - first[1]) < 12) return finishArea(draftGeo(d));
+  d.pts.push(p);
+  drawDraft(state.proj, d3.geoPath(state.proj));
+});
+svg.on("dblclick.draw", e => {
+  const d = state.draft;
+  if (state.tool !== "polygon" || !d) return;
+  e.preventDefault();
+  d.pts = d.pts.filter((p, i) => !i || d3.geoDistance(p, d.pts[i - 1]) > 1e-7);  // the double-click added the last point twice
+  finishArea(d.pts.length >= 3 ? draftGeo(d) : null);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape" && state.draft) { state.draft = null; draw(); } });
+document.querySelectorAll("#tools [data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+document.getElementById("clear-areas").onclick = () => { state.areas = []; areasChanged(); };
+
+function listen() {
+  stream?.close();
+  const { lat, lon, radius } = fetchScope();
+  stream = new EventSource(`${API}/stream?lat=${lat}&lon=${lon}&radius_mi=${radius}`);
+  stream.addEventListener("incident", e => {
+    const i = JSON.parse(e.data);
+    if (i.status === "cleared") state.incidents.delete(i.id); else state.incidents.set(i.id, i);
+    draw(); list(); status(`Live · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`, true);
+  });
+  stream.onerror = () => status("Reconnecting to live updates…");
+}
+
+// The slider redraws the ring while dragging and refetches when released.
+async function setRadius(r, commit) {
+  state.radius = r;
+  document.getElementById("rad").value = r;
+  document.getElementById("radv").textContent = `${r} mi`;
+  draw();
+  if (!commit || !state.center) return;
+  const p = new URLSearchParams(location.search); p.set("r", r);
+  history.replaceState(null, "", `?${p}`);
+  fit();
+  await load();
+  listen();
+}
+
+const SOURCE_LABEL = { gps: "Your current location", zip: "ZIP code", map: "Spot you picked on the map" };
+
+async function watch(body, source = body.zip ? "zip" : "map") {
+  status("Finding your area…");
+  document.getElementById("here").hidden = true;
+  try {
+    let loc;
+    if (body.lat != null) {  // reuse a watched point within half a mile instead of adding a new one
+      const near = (await json(`${API}/locations`)).find(l => Math.hypot(l.lat - body.lat, l.lon - body.lon) < 0.007);
+      loc = near || await json(`${API}/locations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } else {
+      loc = await json(`${API}/locations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+    state.center = { lat: loc.lat, lon: loc.lon };
+    state.place = [loc.city, loc.state].filter(Boolean).join(", ") || (body.zip ? `ZIP ${body.zip}` : "Your location");
+    state.source = source;
+    document.getElementById("src").textContent = SOURCE_LABEL[source] + (body.zip ? ` ${body.zip}` : "");
+    state.selected = null;
+    const q = body.zip ? `zip=${body.zip}` : `lat=${loc.lat.toFixed(4)}&lon=${loc.lon.toFixed(4)}${source === "gps" ? "&src=gps" : ""}`;
+    history.replaceState(null, "", `?${q}&r=${state.radius}`);
+    fit();
+    await load();
+    listen();
+    loadNews();
+    status("Checking official feeds…");
+    await json(`${API}/poll?lat=${loc.lat}&lon=${loc.lon}&radius_mi=${Math.min(state.radius, 100)}`, { method: "POST" });
+    await load();
+    status(`Live · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`, true);
+  } catch (e) {
+    status(e.message === "Not Found" || /zip/i.test(e.message) ? "We couldn't find that ZIP code" : `Something went wrong: ${e.message}`);
+  }
+}
+
+function useGeolocation() {
+  if (!navigator.geolocation) return status("Location isn't available here. Enter a ZIP instead.");
+  status("Asking for your location…");
+  navigator.geolocation.getCurrentPosition(
+    p => watch({ lat: p.coords.latitude, lon: p.coords.longitude }, "gps"),
+    () => status("Location not shared. Enter a ZIP, or pan the map and press Check this area."),
+    { timeout: 8000, maximumAge: 300000 });
+}
+
+document.getElementById("find").onsubmit = e => {
+  e.preventDefault();
+  const zip = document.getElementById("zip").value.trim();
+  if (/^\d{5}$/.test(zip)) watch({ zip }); else status("Enter a 5-digit ZIP code");
+};
+document.getElementById("geo").onclick = useGeolocation;
+document.getElementById("locate").onclick = useGeolocation;
+document.getElementById("here").onclick = () => state.view && watch({ lat: state.view[1], lon: state.view[0] }, "map");
+document.getElementById("rad").oninput = e => setRadius(+e.target.value, false);
+document.getElementById("rad").onchange = e => setRadius(+e.target.value, true);
+window.addEventListener("resize", draw);
+
+// Today's national severe-storm outlook; it changes a few times a day, so refresh every 30 minutes.
+async function loadOutlook() {
+  try {
+    const fc = await json(`${API}/outlook?day=1`);
+    state.outlook = fc.features.filter(f => f.geometry).map(f => ({ ...f, geometry: rewind(f.geometry) }));
+    draw();
+  } catch {}
+}
+loadOutlook(); setInterval(loadOutlook, 30 * 60 * 1000);
+
+{
+  const p = new URLSearchParams(location.search);
+  if (p.get("r")) setRadius(+p.get("r"), false);
+  fit(); list();
+  if (p.get("zip")) { document.getElementById("zip").value = p.get("zip"); watch({ zip: p.get("zip") }); }
+  else if (p.get("lat") && p.get("lon")) watch({ lat: +p.get("lat"), lon: +p.get("lon") }, p.get("src") === "gps" ? "gps" : "map");
+  else useGeolocation();
+}
+</script>
+</body>
+</html>

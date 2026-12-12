@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "tavily": {
+      "type": "http",
+      "url": "https://mcp.tavily.com/mcp"
+    },
+    "ops-map": {
+      "command": "uv",
+      "args": ["run", "--quiet", "--script", "${CLAUDE_PLUGIN_ROOT}/server.py"],
+      "env": { "OPS_API": "${OPS_API:-http://localhost:8765/api}" }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "ops-map",
+  "description": "Emergency Ops Map for Claude: live incidents, outages, road closures, shelters, fire heat, storm outlook and Tavily local news around any US location.",
+  "version": "0.1.0",
+  "author": { "name": "Prashant Salian" }
+}
